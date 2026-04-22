@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'models/task.dart';
+import 'models/task_list.dart';
+import 'widgets/task_item.dart';
+import 'widgets/list_card.dart';
 
 void main() {
   runApp(const QuestLogApp());
@@ -16,129 +20,81 @@ class QuestLogApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFF1E1E1E),
         appBarTheme: const AppBarTheme(
           backgroundColor: Color(0xFF2C2C2C),
-          foregroundColor: Color(0xFFFFD700), 
+          foregroundColor: Color(0xFFFFD700),
           centerTitle: true,
         ),
       ),
-      home: const QuestListScreen(),
+      home: const MainScreen(),
     );
   }
 }
 
-class Quest {
-  final String title;
-  final String description;
-  final String reward;
-
-  Quest({required this.title, required this.description, required this.reward});
-}
-
-class QuestListScreen extends StatelessWidget {
-  const QuestListScreen({super.key});
+class MainScreen extends StatelessWidget {
+  const MainScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final List<Quest> activeQuests = [
-      Quest(
-        title: "Здолати боса (ЛР №9)",
-        description: "Написати код на Flutter, використати Row та Column.",
-        reward: "100 XP",
-      ),
-      Quest(
-        title: "Зібрати лут",
-        description: "Сходити в магазин за енергетиком та снеками для кодингу.",
-        reward: "50 Gold",
-      ),
-      Quest(
-        title: "Захист артефакту",
-        description: "Запушити готовий проєкт на GitHub та оформити звіт.",
-        reward: "Ранг 'Студент+'",
-      ),
+    final List<Task> allTasks = [
+      Task(title: "Зачистити підземелля", time: "14:00", priorityColor: Colors.red),
+      Task(title: "Купити зілля мани", time: "16:30", priorityColor: Colors.blue),
+      Task(title: "Полагодити броню", priorityColor: Colors.green, isCompleted: true),
+      Task(title: "Зібрати 10 трав", time: "18:00", priorityColor: Colors.orange),
+      Task(title: "Здати Лабораторну №10", time: "23:59", priorityColor: Colors.purple),
+    ];
+
+    final List<TaskList> categories = [
+      TaskList(name: "Нові доручення", color: Colors.blueAccent, tasks: allTasks.sublist(0, 2)),
+      TaskList(name: "Сюжетні квести", color: Colors.redAccent, tasks: allTasks.sublist(2, 4)),
+      TaskList(name: "Торгівельна лавка", color: Colors.green, tasks: allTasks.sublist(1, 3)),
+      TaskList(name: "Завдання гільдії", color: Colors.purpleAccent, tasks: allTasks),
     ];
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          '📜 Активні Квести',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24),
-        ),
+        title: const Text('📜 Дошка Оголошень'),
       ),
-
-      body: ListView.builder(
-        padding: const EdgeInsets.all(16.0),
-        itemCount: activeQuests.length,
-        itemBuilder: (context, index) {
-          return QuestCard(quest: activeQuests[index]);
-        },
-      ),
-    );
-  }
-}
-
-class QuestCard extends StatelessWidget {
-  final Quest quest;
-
-  const QuestCard({super.key, required this.quest});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16.0),
-      padding: const EdgeInsets.all(16.0),
-      decoration: BoxDecoration(
-        color: const Color(0xFF3A3A3A),
-        borderRadius: BorderRadius.circular(12.0),
-        border: Border.all(color: const Color(0xFFFFD700), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.5),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  quest.title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 24, 16, 12),
+              child: Text(
+                "Категорії Квестів (Lists)",
+                style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFD700).withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  "🎁 ${quest.reward}",
-                  style: const TextStyle(
-                    color: Color(0xFFFFD700),
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            quest.description,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 16,
             ),
-          ),
-        ],
+
+            SizedBox(
+              height: 140,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: categories.length,
+                itemBuilder: (context, index) {
+                  return ListCard(taskList: categories[index]);
+                },
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 32, 16, 12),
+              child: Text(
+                "Усі активні завдання",
+                style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+            ),
+
+            ListView.builder(
+              physics: const NeverScrollableScrollPhysics(),
+              shrinkWrap: true, 
+              itemCount: allTasks.length,
+              itemBuilder: (context, index) {
+                return TaskItem(task: allTasks[index]);
+              },
+            ),
+            const SizedBox(height: 32),
+          ],
+        ),
       ),
     );
   }
