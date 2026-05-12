@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
-import 'models/task.dart';
-import 'models/task_list.dart';
+import 'package:provider/provider.dart';
+import 'providers/task_provider.dart';
 import 'widgets/task_item.dart';
-import 'widgets/list_card.dart';
 
 void main() {
-  runApp(const QuestLogApp());
+  runApp(
+    // Підключаємо Provider
+    ChangeNotifierProvider(
+      create: (context) => TaskProvider(),
+      child: const QuestLogApp(),
+    ),
+  );
 }
 
 class QuestLogApp extends StatelessWidget {
@@ -14,8 +19,8 @@ class QuestLogApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'RPG Quest Log',
       debugShowCheckedModeBanner: false,
+      title: 'RPG Quest Log',
       theme: ThemeData(
         scaffoldBackgroundColor: const Color(0xFF1E1E1E),
         appBarTheme: const AppBarTheme(
@@ -32,70 +37,125 @@ class QuestLogApp extends StatelessWidget {
 class MainScreen extends StatelessWidget {
   const MainScreen({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    final List<Task> allTasks = [
-      Task(title: "Зачистити підземелля", time: "14:00", priorityColor: Colors.red),
-      Task(title: "Купити зілля мани", time: "16:30", priorityColor: Colors.blue),
-      Task(title: "Полагодити броню", priorityColor: Colors.green, isCompleted: true),
-      Task(title: "Зібрати 10 трав", time: "18:00", priorityColor: Colors.orange),
-      Task(title: "Здати Лабораторну №10", time: "23:59", priorityColor: Colors.purple),
-    ];
+  // Функція для показу вікна додавання квесту
+  void _showAddTaskSheet(BuildContext context) {
+    final TextEditingController controller = TextEditingController();
 
-    final List<TaskList> categories = [
-      TaskList(name: "Нові доручення", color: Colors.blueAccent, tasks: allTasks.sublist(0, 2)),
-      TaskList(name: "Сюжетні квести", color: Colors.redAccent, tasks: allTasks.sublist(2, 4)),
-      TaskList(name: "Торгівельна лавка", color: Colors.green, tasks: allTasks.sublist(1, 3)),
-      TaskList(name: "Завдання гільдії", color: Colors.purpleAccent, tasks: allTasks),
-    ];
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('📜 Дошка Оголошень'),
-      ),
-      body: SingleChildScrollView(
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF2C2C2C),
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+          left: 20,
+          right: 20,
+          top: 20,
+        ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 24, 16, 12),
-              child: Text(
-                "Категорії Квестів (Lists)",
-                style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-              ),
+            const Text("📜 Нове доручення",
+                style: TextStyle(color: Color(0xFFFFD700), fontSize: 20)),
+            TextField(
+              controller: controller,
+              style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(
+                  hintText: "Назва квесту...",
+                  hintStyle: TextStyle(color: Colors.white38)),
             ),
-
-            SizedBox(
-              height: 140,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: categories.length,
-                itemBuilder: (context, index) {
-                  return ListCard(taskList: categories[index]);
-                },
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 32, 16, 12),
-              child: Text(
-                "Усі активні завдання",
-                style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-              ),
-            ),
-
-            ListView.builder(
-              physics: const NeverScrollableScrollPhysics(),
-              shrinkWrap: true, 
-              itemCount: allTasks.length,
-              itemBuilder: (context, index) {
-                return TaskItem(task: allTasks[index]);
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: () {
+                if (controller.text.isNotEmpty) {
+                  // Використовуємо context.read для виклику методу
+                  context.read<TaskProvider>().addTask(controller.text, "Сьогодні");
+                  Navigator.pop(context);
+                }
               },
+              child: const Text("Додати до журналу"),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 20),
           ],
         ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Отримуємо весь стан провайдера
+    final provider = context.watch<TaskProvider>();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('📜 Журнал Квестів')),
+      // Pull-to-refresh
+      body: RefreshIndicator(
+        color: const Color(0xFFFFD700),
+        backgroundColor: const Color(0xFF2C2C2C),
+        onRefresh: () => context.read<TaskProvider>().loadQuests(),
+        child: _buildBody(provider), // Виносимо логіку в окремий метод
+      ),
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: const Color(0xFFFFD700),
+        onPressed: () => _showAddTaskSheet(context),
+        child: const Icon(Icons.add, color: Colors.black),
+      ),
+    );
+  }
+
+  // Метод для відображення різних станів
+  Widget _buildBody(TaskProvider provider) {
+    if (provider.isLoading && provider.tasks.isEmpty) {
+      // Стан 1: Завантаження
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFFFFD700)),
+      );
+    }
+
+    if (provider.error != null && provider.tasks.isEmpty) {
+      // Стан 2: Помилка
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error_outline, color: Colors.red, size: 60),
+            const SizedBox(height: 16),
+            Text(
+              provider.error!,
+              style: const TextStyle(color: Colors.white, fontSize: 16),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Стан 3: Успіх (Список задач)
+    return ListView.builder(
+      // Додаємо AlwaysScrollableScrollPhysics, щоб RefreshIndicator працював навіть якщо завдань мало
+      physics: const AlwaysScrollableScrollPhysics(),
+      itemCount: provider.tasks.length,
+      itemBuilder: (context, index) {
+        final task = provider.tasks[index];
+        return Dismissible(
+          key: Key(task.id.toString()), // Використовуємо реальний ID
+          direction: DismissDirection.endToStart,
+          background: Container(
+            color: Colors.red,
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 20),
+            child: const Icon(Icons.delete, color: Colors.white),
+          ),
+          onDismissed: (direction) {
+            context.read<TaskProvider>().deleteTask(index);
+          },
+          child: GestureDetector(
+            onTap: () => context.read<TaskProvider>().toggleTask(index),
+            child: TaskItem(task: task), // Твій віджет з ЛР №10
+          ),
+        );
+      },
     );
   }
 }
